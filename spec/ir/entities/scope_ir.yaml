@@ -1,0 +1,401 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  Definition of ScopeIR, representing lexical scopes, completion states, signatures,
+  symbols, and associated control-flow graphs and context summaries.
+references:
+  - spec/master_toc.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "3.3 ScopeIR"
+    anchor: "#33-scopeir"
+    lines: [120, 210]      # adjust after finalizing spec.md line numbers
+tags:
+  - ir
+  - scope
+
+requirements:
+  - Scopes must represent lexical nesting of code elements (module, class, function, lambda, block).
+  - Each scope must reference its parent scope, except the top-level module scope.
+  - Each scope may own zero or more control-flow graphs (CFGs).
+  - Scope completion states must distinguish stub, partial, and complete.
+  - Callable scopes (functions, lambdas) must be able to hold a FunctionSignatureIR.
+  - ScopeIR must expose a ContextSummaryIR that summarizes inputs, outputs, and side effects.
+  - ScopeIR IDs must be unique within a ProjectIR.
+  - Symbols declared in a scope must be represented using SymbolIR.
+
+questions:
+  - Should class scopes always have a CFG, or only when the class body contains non-trivial executable code?
+  - Do we need an explicit `block` kind in v0.1.0, or can it be deferred?
+
+entity:
+  name: ScopeIR
+  description: >
+    ScopeIR represents a lexical scope in a program: module, class, function,
+    lambda, or optional finer-grained blocks. It is the unit of symbol definition
+    and a container for control-flow graphs and context summaries.
+
+  fields:
+    - name: id
+      type: string
+      required: true
+      description: >
+        Globally unique identifier for this scope within a project.
+        Recommended format: "scope:<module_name>:<qualname>", e.g. "scope:pkg.mod:Class.method".
+      constraints:
+        - non_empty: true
+
+    - name: kind
+      type: enum
+      required: true
+      description: >
+        The lexical kind of scope. Determines how the scope is interpreted and
+        which additional fields may be present (e.g., signature for functions).
+      allowed_values:
+        - module
+        - class
+        - function
+        - lambda
+        - block
+
+    - name: name
+      type: string
+      required: true
+      description: >
+        Human-readable name of the scope. For module scopes, this is typically the
+        module's logical name ("pkg.module"). For functions/methods, this is the
+        qualified name ("Class.method" or "func"). For lambdas, a synthesized name
+        is allowed.
+
+    - name: parent
+      type: string
+      required: false
+      description: >
+        ID of the parent lexical scope (another ScopeIR). Must be null for the
+        top-level module scope in a ModuleIR.
+      relations:
+        - refers_to: ScopeIR.id
+
+    - name: symbols
+      type: list
+      required: true
+      item_type: SymbolIR
+      description: >
+        Symbols declared directly in this scope. Includes variables, parameters,
+        functions, classes, and imported modules. Does not include symbols only
+        visible due to imports in parent scopes.
+
+    - name: graphs
+      type: list
+      required: true
+      item_type: ControlFlowGraphIR
+      description: >
+        Zero or more control-flow graphs (CFGs) representing executable code
+        associated with this scope. For many scopes (module, function), there
+        will be exactly one CFG per scope, but this is not strictly enforced.
+        Scopes with completion="stub" may legitimately have an empty list.
+
+    - name: context
+      type: ContextSummaryIR
+      required: true
+      description: >
+        Summary of this scope's external interface and observable behavior:
+        - Inputs: parameters, global reads, external resources read.
+        - Outputs: returns, yields, global writes, external resources written.
+        - Side effects: aggregated from NodeIR-level SideEffectIR across its CFGs.
+
+    - name: signature
+      type: FunctionSignatureIR
+      required: false
+      description: >
+        Function or lambda signature. Present when kind is "function" or "lambda".
+        For non-callable scopes (module, class, block), this must be absent.
+
+    - name: completion
+      type: enum
+      required: true
+      description: >
+        Describes how fully elaborated the scope is in the IR. Important for
+        distinguishing interface-only stubs and partially known scopes from
+        fully analyzed or fully specified ones.
+      allowed_values:
+        - stub      # interface-only, no CFG (or empty CFGs)
+        - partial   # some structure exists, but not entirely elaborated
+        - complete  # fully analyzed or fully specified
+
+    - name: tags
+      type: list
+      required: true
+      item_type: string
+      description: >
+        Free-form tags for categorization and view-generation (e.g., "api_endpoint",
+        "utility", "pure", "io_bound"). Tools can use tags to build derived views
+        (such as "only show API endpoints" or "only IO-heavy scopes").
+      default: []
+
+subentities:
+  - name: SymbolIR
+    description: >
+      SymbolIR describes a named entity declared within a scope: variables,
+      parameters, functions, classes, and modules. It serves as the anchor for
+      type hints, mutation information, and lifetime hints.
+
+    fields:
+      - name: name
+        type: string
+        required: true
+        description: >
+          The symbol's identifier as used in source code (unqualified name).
+        constraints:
+          - non_empty: true
+
+      - name: kind
+        type: enum
+        required: true
+        description: >
+          The logical kind of symbol. Determines how it participates in analysis
+          and code generation.
+        allowed_values:
+          - variable
+          - parameter
+          - function
+          - class
+          - module
+
+      - name: declared_in
+        type: string
+        required: true
+        description: >
+          The ID of the ScopeIR where this symbol is declared.
+        relations:
+          - refers_to: ScopeIR.id
+
+      - name: is_mutated
+        type: boolean
+        required: true
+        description: >
+          True if this symbol is written to at least once in its declaring scope.
+          For parameters, this typically indicates reassignment within the function.
+
+      - name: is_captured
+        type: boolean
+        required: true
+        description: >
+          True if this symbol is referenced from an inner scope (e.g., a closure).
+          This is useful for identifying non-local dependencies and closures.
+
+      - name: is_reassigned
+        type: boolean
+        required: true
+        description: >
+          True if this symbol is assigned more than once in its declaring scope.
+          Used for constness checks and refactoring suggestions.
+
+      - name: is_effectively_const
+        type: boolean
+        required: true
+        description: >
+          Heuristic flag indicating that the symbol appears to be single-assignment
+          (no reassignment). Tools may use this to detect and enforce const-like
+          usage or to warn about violations in generated code.
+
+      - name: type_info
+        type: TypeInfoIR
+        required: false
+        description: >
+          Optional type information for this symbol, including declared and inferred
+          types, with room for static and runtime annotations.
+
+      - name: lifetime_hint
+        type: string
+        required: false
+        description: >
+          Coarse-grained hint about the symbol's lifetime/escape behavior. Initial
+          recommended values:
+            - "local"           : Used only inside this scope.
+            - "escape_to_heap"  : Escapes via closure or being stored in longer-lived structures.
+            - "global"          : Global or module-level binding.
+            - "unknown"         : Default when analysis is inconclusive.
+        allowed_values:
+          - local
+          - escape_to_heap
+          - global
+          - unknown
+
+  - name: TypeInfoIR
+    description: >
+      TypeInfoIR aggregates declared, statically inferred, and (optionally) runtime-
+      observed type information for a symbol. Fields may be null when information
+      is not available.
+
+    fields:
+      - name: declared
+        type: string
+        required: false
+        description: >
+          Type as declared in source annotations or external stubs, if any.
+
+      - name: inferred_static
+        type: string
+        required: false
+        description: >
+          Type inferred by static analysis, if any.
+
+      - name: inferred_runtime
+        type: string
+        required: false
+        description: >
+          Type inferred from dynamic traces or runtime profiling, if integrated.
+
+      - name: notes
+        type: object
+        required: false
+        description: >
+          Additional metadata about type inference, confidence, or provenance.
+        additional_properties: true
+
+  - name: FunctionSignatureIR
+    description: >
+      FunctionSignatureIR captures the interface of a callable scope (function,
+      method, lambda), including its parameters and optional return type.
+
+    fields:
+      - name: parameters
+        type: list
+        required: true
+        item_type: ParameterIR
+        description: >
+          Ordered list of parameters in the function or method signature.
+
+      - name: return_type
+        type: string
+        required: false
+        description: >
+          Optional textual representation of the return type, derived from type
+          annotations, stubs, or inferred types.
+
+  - name: ParameterIR
+    description: >
+      ParameterIR describes an individual parameter in a function or method
+      signature.
+
+    fields:
+      - name: name
+        type: string
+        required: true
+        description: >
+          Name of the parameter as seen in source code.
+
+      - name: type_hint
+        type: string
+        required: false
+        description: >
+          Optional textual type hint from annotations or stubs.
+
+      - name: default
+        type: string
+        required: false
+        description: >
+          Optional textual representation of the default value, if any. For complex
+          values, a simplified or canonical representation may be used.
+
+      - name: kind
+        type: enum
+        required: true
+        description: >
+          Parameter kind, expressing calling conventions:
+        allowed_values:
+          - positional
+          - var_positional
+          - keyword_only
+          - var_keyword
+
+invariants:
+  - name: unique_id_within_project
+    description: >
+      All ScopeIR.id values must be unique within a ProjectIR.
+  - name: parent_relation
+    description: >
+      If parent is not null, it must refer to another ScopeIR.id either in the same
+      ModuleIR or in another ModuleIR within the same ProjectIR.
+  - name: module_has_one_module_scope
+    description: >
+      Within a given ModuleIR, there must be exactly one ScopeIR where kind="module"
+      and parent is null. All other scopes in that ModuleIR must ultimately
+      descend from this module scope via the parent chain.
+  - name: callable_signature_presence
+    description: >
+      If kind is "function" or "lambda", signature MUST be present. If kind is
+      "module", "class", or "block", signature MUST be absent.
+  - name: stub_graphs_empty_or_placeholder
+    description: >
+      If completion="stub", graphs is expected to be empty OR contain only
+      placeholder/minimal CFGs; no fully elaborated CFGs should be present.
+  - name: complete_graphs_nonempty_for_executable_scopes
+    description: >
+      For scopes that correspond to executable code (e.g., function scopes)
+      and are marked completion="complete", there should normally be at least
+      one non-empty CFG in graphs. Exceptions are allowed (e.g., empty bodies),
+      but tools may issue warnings if no CFG is present for a supposedly complete scope.
+  - name: symbol_name_kind_uniqueness
+    description: >
+      Within a given ScopeIR, the combination of (symbol.name, symbol.kind) in
+      symbols should be unique unless the source language explicitly allows
+      shadowing/redefinition with the same kind. Tools may warn on duplicates.
+
+examples:
+  - description: "Module-level scope for module 'example'"
+    json:
+      id: "scope:example"
+      kind: "module"
+      name: "example"
+      parent: null
+      symbols: []
+      graphs: []
+      context:
+        inputs: []
+        outputs: []
+        side_effects: []
+      signature: null
+      completion: "stub"
+      tags: ["module"]
+
+  - description: "Function scope for 'foo' inside module 'example'"
+    json:
+      id: "scope:example:foo"
+      kind: "function"
+      name: "foo"
+      parent: "scope:example"
+      symbols:
+        - name: "x"
+          kind: "parameter"
+          declared_in: "scope:example:foo"
+          is_mutated: false
+          is_captured: false
+          is_reassigned: false
+          is_effectively_const: true
+          type_info: null
+          lifetime_hint: "local"
+      graphs:
+        - id: "cfg:scope:example:foo"
+          scope: "scope:example:foo"
+          nodes: []
+          edges: []
+      context:
+        inputs:
+          - kind: "parameter"
+            name: "x"
+            type: null
+            details: {}
+        outputs: []
+        side_effects: []
+      signature:
+        parameters:
+          - name: "x"
+            type_hint: null
+            default: null
+            kind: "positional"
+        return_type: null
+      completion: "complete"
+      tags: ["function"]

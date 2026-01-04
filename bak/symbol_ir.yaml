@@ -1,0 +1,137 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  Definition of SymbolIR, representing named entities (variables, parameters,
+  functions, classes, modules) declared within a scope.
+references:
+  - spec/master_toc.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "3.4 SymbolIR"
+    anchor: "#34-symbolir"
+    lines: [186, 240]
+tags:
+  - ir
+  - symbol
+
+requirements:
+  - SymbolIR must represent the declaration and basic properties of a named entity.
+  - Each symbol belongs to exactly one declaring scope.
+  - Symbols carry mutation and capture information to support dataflow and closure analysis.
+  - Symbols can carry type and lifetime hints, though these may be incomplete.
+
+entity:
+  name: SymbolIR
+  description: >
+    SymbolIR describes a named entity declared within a scope: variables,
+    parameters, functions, classes, and modules. It serves as the anchor for
+    type hints, mutation information, and lifetime hints.
+
+  fields:
+    - name: name
+      type: string
+      required: true
+      description: >
+        The symbol's identifier as used in source code (unqualified name).
+      constraints:
+        - non_empty: true
+
+    - name: kind
+      type: enum
+      required: true
+      description: >
+        The logical kind of symbol. Determines how it participates in analysis
+        and code generation.
+      allowed_values:
+        - variable
+        - parameter
+        - function
+        - class
+        - module
+
+    - name: declared_in
+      type: string
+      required: true
+      description: >
+        The ID of the ScopeIR where this symbol is declared.
+      relations:
+        - refers_to: ScopeIR.id
+
+    - name: is_mutated
+      type: boolean
+      required: true
+      description: >
+        True if this symbol is written to at least once in its declaring scope.
+        For parameters, this typically indicates reassignment within the function.
+
+    - name: is_captured
+      type: boolean
+      required: true
+      description: >
+        True if this symbol is referenced from an inner scope (e.g., a closure).
+        This is useful for identifying non-local dependencies and closures.
+
+    - name: is_reassigned
+      type: boolean
+      required: true
+      description: >
+        True if this symbol is assigned more than once in its declaring scope.
+        Used for constness checks and refactoring suggestions.
+
+    - name: is_effectively_const
+      type: boolean
+      required: true
+      description: >
+        Heuristic flag indicating that the symbol appears to be single-assignment
+        (no reassignment). Tools may use this to detect and enforce const-like
+        usage or to warn about violations in generated code.
+
+    - name: type_info
+      type: TypeInfoIR
+      required: false
+      description: >
+        Optional type information for this symbol, including declared and inferred
+        types, with room for static and runtime annotations.
+
+    - name: lifetime_hint
+      type: string
+      required: false
+      description: >
+        Coarse-grained hint about the symbol's lifetime/escape behavior. Initial
+        recommended values:
+          - "local"           : Used only inside this scope.
+          - "escape_to_heap"  : Escapes via closure or being stored in longer-lived structures.
+          - "global"          : Global or module-level binding.
+          - "unknown"         : Default when analysis is inconclusive.
+      allowed_values:
+        - local
+        - escape_to_heap
+        - global
+        - unknown
+
+  related_entities:
+    - TypeInfoIR is defined in: spec/ir/entities/type_info_ir.yaml (future or inline).
+    - Symbols are used in:
+        - ScopeIR.symbols
+        - NodeIR.reads / NodeIR.writes (via VarRefIR).
+
+  invariants:
+    - name: uniquely_identified_by_name_and_scope
+      description: >
+        Within a given ScopeIR, the combination of (symbol.name, symbol.kind)
+        should be unique, except in languages or scenarios where re-declaration
+        is explicitly allowed. Implementations may warn on duplicates.
+
+  examples:
+    - description: "A local variable 'x' in a function scope"
+      json:
+        name: "x"
+        kind: "variable"
+        declared_in: "scope:example:foo"
+        is_mutated: true
+        is_captured: false
+        is_reassigned: false
+        is_effectively_const: false
+        type_info: null
+        lifetime_hint: "local"

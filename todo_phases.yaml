@@ -1,0 +1,97 @@
+kind: todo_list
+version: "0.1.0"
+status: draft
+summary: >
+  Phased implementation plan and TODOs for analyzer, IR, schema, and tooling.
+references:
+  - spec/master_toc.yaml
+tags:
+  - planning
+  - phases
+
+phases:
+  - id: phase_0_spec_foundation
+    title: "Phase 0: Spec foundation"
+    description: >
+      Define core IR entities and their schemas before writing any production code.
+    tasks:
+      - id: p0_t1_ir_overview
+        description: "Write ir_overview.yaml describing the IR's purpose and components."
+        spec_files:
+          - spec/ir/ir_overview.yaml
+        status: todo
+        priority: high
+
+      - id: p0_t2_core_entities
+        description: "Write entity specs for ProjectIR, ModuleIR, ScopeIR, SymbolIR, CFGIR, NodeIR, EdgeIR."
+        spec_files:
+          - spec/ir/entities/project_ir.yaml
+          - spec/ir/entities/module_ir.yaml
+          - spec/ir/entities/scope_ir.yaml
+          - spec/ir/entities/symbol_ir.yaml
+          - spec/ir/entities/cfg_ir.yaml
+          - spec/ir/entities/node_ir.yaml
+          - spec/ir/entities/edge_ir.yaml
+        status: todo
+        priority: high
+
+      - id: p0_t3_expression_ir
+        description: "Define ExpressionIR structure and guidelines for language frontends."
+        spec_files:
+          - spec/ir/entities/expression_ir.yaml
+        status: todo
+        priority: medium
+
+      - id: p0_t4_semantics
+        description: "Define semantics for equivalence, dataflow, and side-effect categories."
+        spec_files:
+          - spec/ir/semantics/equivalence.yaml
+          - spec/ir/semantics/dataflow.yaml
+          - spec/ir/semantics/side_effects.yaml
+        status: todo
+        priority: medium
+
+      - id: p0_t5_json_schema
+        description: "Create JSON Schema v0.1.0 for the IR."
+        spec_files:
+          - schemas/0.1.0/ir.schema.json
+        status: todo
+        priority: high
+
+  - id: phase_1_python_static_mvp
+    title: "Phase 1: Python static analyzer MVP"
+    description: >
+      Implement Python-only static analyzer that outputs IR JSON conforming to schema v0.1.0.
+    tasks:
+      - id: p1_t1_ast_to_ir
+        description: "Implement AST parsing and basic Scope/CFG construction for simple Python constructs."
+        spec_files:
+          - spec/ir/entities/scope_ir.yaml
+          - spec/ir/entities/cfg_ir.yaml
+          - spec/ir/entities/node_ir.yaml
+        status: todo
+        priority: high
+
+      - id: p1_t2_side_effect_detection
+        description: "Implement minimal side effect detection and mapping to SideEffectIR."
+        spec_files:
+          - spec/ir/entities/side_effect_ir.yaml
+          - spec/ir/semantics/side_effects.yaml
+        status: todo
+        priority: high
+
+      - id: p1_t3_context_summary
+        description: "Implement ContextSummaryIR derivation from CFG."
+        spec_files:
+          - spec/ir/entities/context_ir.yaml
+        status: todo
+        priority: medium
+
+      - id: p1_t4_schema_validation
+        description: "Integrate JSON Schema validation into test suite."
+        spec_files:
+          - schemas/0.1.0/ir.schema.json
+        status: todo
+        priority: medium
+
+  # More phases: viz/mermaid, expression enrichment, dynamic analysis, etc.

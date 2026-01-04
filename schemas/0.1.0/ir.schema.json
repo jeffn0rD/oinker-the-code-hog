@@ -1,0 +1,490 @@
+{
+  "$schema": "ir",
+  "$id": "schemas/ir/0.1.0/ir.schema.json",
+  "title": "Analysis & Generation IR Schema v0.1.0",
+  "type": "object",
+  "required": ["schema_version", "modules"],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "0.1.0",
+      "description": "Version of the IR schema this document conforms to."
+    },
+    "id": {
+      "type": "string",
+      "description": "Optional identifier for the project."
+    },
+    "modules": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/ModuleIR" }
+    },
+    "meta": {
+      "type": "object",
+      "description": "Arbitrary project-level metadata.",
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false,
+
+  "$defs": {
+    "ModuleIR": {
+      "type": "object",
+      "required": ["id", "name", "file", "scopes"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique module ID, e.g. 'mod:pkg.module'."
+        },
+        "name": {
+          "type": "string",
+          "description": "Logical module name, e.g. 'pkg.module'."
+        },
+        "file": {
+          "type": "string",
+          "description": "Path or URI of the module source file."
+        },
+        "scopes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ScopeIR" }
+        },
+        "meta": {
+          "type": "object",
+          "description": "Module-level metadata.",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "ScopeIR": {
+      "type": "object",
+      "required": ["id", "kind", "name", "symbols", "graphs", "context", "completion", "tags"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Globally unique scope ID, e.g. 'scope:pkg.mod:Class.method'."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["module", "class", "function", "lambda", "block"]
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable name or qualified name of the scope."
+        },
+        "parent": {
+          "type": ["string", "null"],
+          "description": "ID of parent ScopeIR, or null for top-level module scope."
+        },
+        "symbols": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SymbolIR" }
+        },
+        "graphs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ControlFlowGraphIR" }
+        },
+        "context": {
+          "$ref": "#/$defs/ContextSummaryIR"
+        },
+        "signature": {
+          "anyOf": [
+            { "$ref": "#/$defs/FunctionSignatureIR" },
+            { "type": "null" }
+          ]
+        },
+        "completion": {
+          "type": "string",
+          "enum": ["stub", "partial", "complete"]
+        },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "SymbolIR": {
+      "type": "object",
+      "required": [
+        "name",
+        "kind",
+        "declared_in",
+        "is_mutated",
+        "is_captured",
+        "is_reassigned",
+        "is_effectively_const"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["variable", "parameter", "function", "class", "module"]
+        },
+        "declared_in": {
+          "type": "string",
+          "description": "ScopeID where this symbol is declared."
+        },
+        "is_mutated": {
+          "type": "boolean"
+        },
+        "is_captured": {
+          "type": "boolean"
+        },
+        "is_reassigned": {
+          "type": "boolean"
+        },
+        "is_effectively_const": {
+          "type": "boolean"
+        },
+        "type_info": {
+          "anyOf": [
+            { "$ref": "#/$defs/TypeInfoIR" },
+            { "type": "null" }
+          ]
+        },
+        "lifetime_hint": {
+          "type": ["string", "null"],
+          "enum": ["local", "escape_to_heap", "global", "unknown", null]
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "TypeInfoIR": {
+      "type": "object",
+      "properties": {
+        "declared": {
+          "type": ["string", "null"]
+        },
+        "inferred_static": {
+          "type": ["string", "null"]
+        },
+        "inferred_runtime": {
+          "type": ["string", "null"]
+        },
+        "notes": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "ControlFlowGraphIR": {
+      "type": "object",
+      "required": ["id", "scope", "nodes", "edges"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "CFG ID, e.g. 'cfg:scope:pkg.mod:func'."
+        },
+        "scope": {
+          "type": "string",
+          "description": "ScopeID this CFG belongs to."
+        },
+        "nodes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/NodeIR" }
+        },
+        "edges": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/EdgeIR" }
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "NodeIR": {
+      "type": "object",
+      "required": ["id", "kind", "reads", "writes", "side_effects", "tags"],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["entry", "exit", "statement", "call", "branch", "loop_header", "exception_handler"]
+        },
+        "ast_span": {
+          "anyOf": [
+            { "$ref": "#/$defs/SpanIR" },
+            { "type": "null" }
+          ]
+        },
+        "code": {
+          "type": ["string", "null"]
+        },
+        "expr": {
+          "anyOf": [
+            { "$ref": "#/$defs/ExpressionIR" },
+            { "type": "null" }
+          ]
+        },
+        "reads": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/VarRefIR" }
+        },
+        "writes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/VarRefIR" }
+        },
+        "side_effects": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SideEffectIR" }
+        },
+        "call": {
+          "anyOf": [
+            { "$ref": "#/$defs/CallBindingIR" },
+            { "type": "null" }
+          ]
+        },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "EdgeIR": {
+      "type": "object",
+      "required": ["id", "from_node", "to_node", "kind"],
+      "properties": {
+        "id": { "type": "string" },
+        "from_node": { "type": "string" },
+        "to_node": { "type": "string" },
+        "kind": {
+          "type": "string",
+          "enum": ["normal", "true", "false", "exception", "break", "continue", "return"]
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "SpanIR": {
+      "type": "object",
+      "required": ["file", "start_line", "start_col", "end_line", "end_col"],
+      "properties": {
+        "file": { "type": "string" },
+        "start_line": { "type": "integer", "minimum": 1 },
+        "start_col": { "type": "integer", "minimum": 0 },
+        "end_line": { "type": "integer", "minimum": 1 },
+        "end_col": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+
+    "VarRefIR": {
+      "type": "object",
+      "required": ["name", "scope", "is_global", "is_nonlocal"],
+      "properties": {
+        "name": { "type": "string" },
+        "scope": {
+          "type": "string",
+          "description": "ScopeID where the symbol is declared."
+        },
+        "is_global": { "type": "boolean" },
+        "is_nonlocal": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+
+    "ExpressionIR": {
+      "type": "object",
+      "required": ["kind", "children"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "Expression kind: name, literal, binop, call, etc."
+        },
+        "op": {
+          "type": ["string", "null"],
+          "description": "Operator name or symbol for operator-like expressions."
+        },
+        "value": {
+          "description": "Literal value for literal expressions; otherwise null.",
+          "nullable": true
+        },
+        "children": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ExpressionIR" }
+        },
+        "meta": {
+          "type": "object",
+          "description": "Optional metadata (types, spans, language-specific info).",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "SideEffectIR": {
+      "type": "object",
+      "required": ["kind", "description"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "io",
+            "global_mutation",
+            "env_access",
+            "network",
+            "db",
+            "logging",
+            "external_call",
+            "time_random"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "target": {
+          "type": ["string", "null"]
+        },
+        "direction": {
+          "type": ["string", "null"],
+          "enum": ["read", "write", "invoke", "both", null]
+        },
+        "callee": {
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "ContextSummaryIR": {
+      "type": "object",
+      "required": ["inputs", "outputs", "side_effects"],
+      "properties": {
+        "inputs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ContextEndpointIR" }
+        },
+        "outputs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ContextEndpointIR" }
+        },
+        "side_effects": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SideEffectIR" }
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "ContextEndpointIR": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "parameter",
+            "return",
+            "yield",
+            "global_read",
+            "global_write",
+            "external_resource"
+          ]
+        },
+        "name": {
+          "type": ["string", "null"]
+        },
+        "type": {
+          "type": ["string", "null"]
+        },
+        "details": {
+          "type": ["object", "null"],
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "FunctionSignatureIR": {
+      "type": "object",
+      "required": ["parameters"],
+      "properties": {
+        "parameters": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ParameterIR" }
+        },
+        "return_type": {
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "ParameterIR": {
+      "type": "object",
+      "required": ["name", "kind"],
+      "properties": {
+        "name": { "type": "string" },
+        "type_hint": { "type": ["string", "null"] },
+        "default": { "type": ["string", "null"] },
+        "kind": {
+          "type": "string",
+          "enum": ["positional", "var_positional", "keyword_only", "var_keyword"]
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "CallBindingIR": {
+      "type": "object",
+      "required": ["is_external", "arguments"],
+      "properties": {
+        "callee_scope": {
+          "type": ["string", "null"],
+          "description": "ScopeID of callee if internal; null otherwise."
+        },
+        "callee_symbol": {
+          "type": ["string", "null"],
+          "description": "Fully-qualified symbol name of the callee."
+        },
+        "is_external": {
+          "type": "boolean"
+        },
+        "arguments": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ArgumentBindingIR" }
+        },
+        "result_target": {
+          "anyOf": [
+            { "$ref": "#/$defs/VarRefIR" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "ArgumentBindingIR": {
+      "type": "object",
+      "required": ["source_vars"],
+      "properties": {
+        "param_name": {
+          "type": ["string", "null"]
+        },
+        "argument_expr": {
+          "anyOf": [
+            { "$ref": "#/$defs/ExpressionIR" },
+            { "type": "null" }
+          ]
+        },
+        "source_vars": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/VarRefIR" }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

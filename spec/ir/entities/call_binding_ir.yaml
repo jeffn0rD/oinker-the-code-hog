@@ -1,0 +1,121 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  Definition of CallBindingIR and ArgumentBindingIR, representing the mapping
+  between call sites and callees for cross-scope dataflow.
+references:
+  - spec/master_toc.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "3.12 CallBindingIR and ArgumentBindingIR"
+    anchor: "#312-callbindingir-and-argumentbindingir"
+    lines: [566, 625]
+tags:
+  - ir
+  - call
+  - dataflow
+
+requirements:
+  - CallBindingIR must link call nodes to their callees when known.
+  - CallBindingIR must support external calls where the callee is not in the project.
+  - CallBindingIR must track argument-to-parameter mapping and result targets.
+
+entity:
+  name: CallBindingIR
+  description: >
+    CallBindingIR describes how a specific call node relates to a callee function
+    or method (if known), including argument binding and return value target.
+
+  fields:
+    - name: callee_scope
+      type: string
+      required: false
+      description: >
+        ScopeID of the callee, if the callee is part of the current ProjectIR.
+        Null if the callee is external or unresolved.
+      relations:
+        - refers_to: ScopeIR.id
+
+    - name: callee_symbol
+      type: string
+      required: false
+      description: >
+        Fully-qualified symbol name of the callee, when resolvable (e.g.,
+        "mypkg.mymodule.func"). This may be present even when callee_scope is null.
+
+    - name: is_external
+      type: boolean
+      required: true
+      description: >
+        True if the callee is considered external to the current project analysis
+        (e.g., library functions, system calls). False for project-internal
+        functions/methods.
+
+    - name: arguments
+      type: list
+      required: true
+      item_type: ArgumentBindingIR
+      description: >
+        List of argument bindings, each describing how a call argument relates
+        to a callee parameter and which variables contribute to it.
+
+    - name: result_target
+      type: VarRefIR
+      required: false
+      description: >
+        The variable that receives the result of the call (e.g., left-hand side
+        of an assignment). May be null for calls whose result is ignored.
+
+subentity:
+  name: ArgumentBindingIR
+  description: >
+    ArgumentBindingIR describes the binding of a single argument at a call site
+    to a parameter (if known), plus the variables involved in forming that
+    argument.
+
+  fields:
+    - name: param_name
+      type: string
+      required: false
+      description: >
+        Name of the parameter in the callee that this argument corresponds to.
+        May be null for var-positional/var-keyword arguments or unresolved cases.
+
+    - name: argument_expr
+      type: ExpressionIR
+      required: false
+      description: >
+        ExpressionIR representation of the argument expression at the call site.
+        May be omitted if expression-level detail is not yet generated.
+
+    - name: source_vars
+      type: list
+      required: true
+      item_type: VarRefIR
+      description: >
+        Variable references in the caller that contribute to this argument's
+        value. Used for inter-scope dataflow tracking.
+
+  examples:
+    - description: "Call to internal function foo(x, 10)"
+      json:
+        callee_scope: "scope:example:foo"
+        callee_symbol: "example.foo"
+        is_external: false
+        arguments:
+          - param_name: "x"
+            argument_expr: null
+            source_vars:
+              - name: "x"
+                scope: "scope:example:caller"
+                is_global: false
+                is_nonlocal: false
+          - param_name: "y"
+            argument_expr: null
+            source_vars: []
+        result_target:
+          name: "result"
+          scope: "scope:example:caller"
+          is_global: false
+          is_nonlocal: false

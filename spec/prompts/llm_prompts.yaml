@@ -1,0 +1,162 @@
+kind: prompt_collection
+version: "0.1.0"
+status: draft
+summary: >
+  Standardized prompts for LLM-based code generation, with tightly limited scope per task.
+references:
+  - spec/master_toc.yaml
+  - spec/todo_phases.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "5. Roadmap and Phasing (Overview)"
+tags:
+  - llm
+  - prompts
+
+prompts:
+  - id: gen_module_skeleton
+    title: "Generate module-level skeleton code"
+    task_scope: "module_skeleton"
+    description: >
+      Create only high-level module structure: imports, class/function definitions, docstrings,
+      but no internal logic implementations.
+    related_tasks:
+      - p1_t1_ast_to_ir
+    spec_references:
+      - file: spec/spec.md
+        section: "3. IR Entities"
+    template: |
+      You are given:
+      - A specification of IR entities and their relationships.
+      - A module-level design description (in YAML or markdown).
+
+      Your task:
+      - Generate a Python source file that defines:
+        - Module-level imports.
+        - Top-level function and class declarations with signatures.
+        - Docstrings summarizing each function/class.
+      - Do NOT implement internal function logic (use `pass` or TODO comments).
+      - Do NOT define any functions or classes not mentioned in the spec.
+
+      Constraints:
+      - You MUST limit changes to a single module file: {{module_filename}}.
+      - You MUST follow the provided signatures exactly.
+      - You MUST not reference other, undefined modules.
+
+      Input spec:
+      {{module_design_spec}}
+
+      Output:
+      - The complete content of {{module_filename}}.
+
+  - id: gen_single_function_impl_high_complexity
+    title: "Implement a single complex function"
+    task_scope: "single_function_high_complexity"
+    description: >
+      Implement internal logic for a single, potentially complex function, within an existing module.
+    related_tasks:
+      - p1_t1_ast_to_ir
+    spec_references:
+      - file: spec/spec.md
+        section: "3.3 Function Semantics"
+    template: |
+      You are given:
+      - The current content of a Python module file.
+      - A target function name and its signature.
+      - A detailed description of the function's behavior and algorithm.
+      - Relevant IR spec sections describing dataflow and side-effects.
+
+      Your task:
+      - Implement ONLY the body of the function {{function_name}}.
+      - Do NOT modify any other functions, classes, or module-level code.
+      - Preserve the function's signature and docstring (if present).
+      - Ensure that:
+        - Control flow, side effects, and dataflow match the described algorithm.
+        - The implementation is self-contained within this function (use helper functions ONLY if specified).
+
+      Constraints:
+      - Scope is strictly limited to the body of {{function_name}}.
+      - No new global state, no changes to other files.
+
+      Inputs:
+      - Module file content:
+      {{module_source}}
+
+      - Function behavior spec:
+      {{function_spec}}
+
+      - Relevant IR spec excerpt:
+      {{ir_spec_excerpt}}
+
+      Output:
+      - The updated module source file with ONLY {{function_name}}'s body implemented/modified.
+
+  - id: gen_small_function_group_impl_low_complexity
+    title: "Implement a small group of related low-complexity functions"
+    task_scope: "small_function_group_low_complexity"
+    description: >
+      Implement a small cluster (2–5) of simple, related helper functions.
+    related_tasks:
+      - p1_t1_ast_to_ir
+    template: |
+      You are given:
+      - The current module file.
+      - A list of function names and signatures (2–5 functions).
+      - A brief behavior description for each function.
+
+      Your task:
+      - Implement ONLY the listed functions.
+      - Keep each implementation simple and consistent with the descriptions.
+      - Do not introduce any new public interfaces (no new exported functions or classes).
+
+      Constraints:
+      - You must not touch unrelated functions, classes, or modules.
+      - No complex control flow or hidden coupling; these are simple helpers.
+
+      Inputs:
+      - Module source:
+      {{module_source}}
+
+      - Function specs:
+      {{function_specs}}
+
+      Output:
+      - Updated module source with implementations for the specified functions only.
+
+  - id: refactor_single_scope
+    title: "Refactor a single function or method for clarity/performance"
+    task_scope: "single_scope_refactor"
+    description: >
+      Refactor one function/method's implementation while preserving IR-level behavior.
+    related_tasks:
+      - p2_expression_enrichment
+      - p4_pattern_analysis
+    template: |
+      You are given:
+      - The source code of a module.
+      - The IR fragment (JSON) corresponding to a single function/method scope.
+      - Optional metrics or pattern hints (e.g., complexity flags).
+
+      Your task:
+      - Refactor ONLY the specified function/method to improve clarity and/or performance.
+      - You must preserve:
+        - The function signature.
+        - The IR-level behavior: control flow structure, side-effects, and observable outputs.
+      - You may rename local variables and reorder non-observable operations.
+
+      Constraints:
+      - Do not modify any other functions, classes, or files.
+      - Do not change the external interface or side-effect contract.
+
+      Inputs:
+      - Module source:
+      {{module_source}}
+
+      - Function name:
+      {{function_name}}
+
+      - IR fragment:
+      {{ir_json}}
+
+      Output:
+      - Updated module source with only {{function_name}} refactored.

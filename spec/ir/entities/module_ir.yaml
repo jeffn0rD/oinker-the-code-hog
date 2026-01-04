@@ -1,0 +1,111 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  Definition of ModuleIR, representing a single source module/file and its scopes.
+references:
+  - spec/master_toc.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "3.2 ModuleIR"
+    anchor: "#32-moduleir"
+    lines: [116, 150]
+tags:
+  - ir
+  - module
+
+requirements:
+  - ModuleIR must represent a single logical module or source file.
+  - ModuleIR must contain at least one ScopeIR of kind="module".
+  - All ScopeIR instances in a ModuleIR must ultimately descend from the module scope.
+  - ModuleIR.file should uniquely identify the source file (path or URI).
+
+entity:
+  name: ModuleIR
+  description: >
+    ModuleIR represents a single code module (typically a source file) within a
+    project. It contains the module-level scope and any nested scopes defined
+    within that file.
+
+  fields:
+    - name: id
+      type: string
+      required: true
+      description: >
+        Unique identifier for this module within a ProjectIR. Recommended format:
+        "mod:<qualified_module_name>", e.g. "mod:pkg.module".
+      constraints:
+        - non_empty: true
+
+    - name: name
+      type: string
+      required: true
+      description: >
+        Logical module name (e.g., "pkg.module"). For single-file analyses, this
+        may simply be the basename without extension.
+      constraints:
+        - non_empty: true
+
+    - name: file
+      type: string
+      required: true
+      description: >
+        File path or URI of the module's source file. Relative or absolute paths
+        may be used depending on tool configuration.
+      constraints:
+        - non_empty: true
+
+    - name: scopes
+      type: list
+      required: true
+      item_type: ScopeIR
+      description: >
+        All scopes in this module, including exactly one module-level scope
+        (kind="module") and nested scopes (classes, functions, lambdas, etc.).
+
+    - name: meta
+      type: object
+      required: false
+      description: >
+        Optional module-level metadata (e.g., hash of the source file, language
+        version, encoding).
+      additional_properties: true
+
+  invariants:
+    - name: one_module_scope
+      description: >
+        Within a ModuleIR, there must be exactly one ScopeIR where kind="module"
+        and parent is null. All other scopes in this module must have a parent
+        chain that eventually leads to this module scope.
+    - name: scope_belongs_to_module
+      description: >
+        All scopes listed in ModuleIR.scopes must conceptually belong to this
+        module. Cross-module references are handled via IDs, not by including
+        scopes from other modules.
+    - name: non_empty_scopes
+      description: >
+        In typical analyzed code, ModuleIR.scopes should not be empty; at minimum,
+        the module-level scope should be present. Empty lists may appear for
+        pure stub modules but tools may warn on this.
+
+  examples:
+    - description: "Simple module with only a module-level scope"
+      json:
+        id: "mod:example"
+        name: "example"
+        file: "example.py"
+        scopes:
+          - id: "scope:example"
+            kind: "module"
+            name: "example"
+            parent: null
+            symbols: []
+            graphs: []
+            context:
+              inputs: []
+              outputs: []
+              side_effects: []
+            signature: null
+            completion: "stub"
+            tags: ["module"]
+        meta: {}

@@ -1,0 +1,86 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  Definition of ControlFlowGraphIR (CFG), representing control flow within a scope.
+references:
+  - spec/master_toc.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "3.5 ControlFlowGraphIR (CFG)"
+    anchor: "#35-controlflowgraphir-cfg"
+    lines: [241, 280]
+tags:
+  - ir
+  - cfg
+
+requirements:
+  - Each CFG must belong to exactly one ScopeIR.
+  - A CFG must contain a set of NodeIR and EdgeIR instances that describe possible control flow.
+  - CFGs should include an 'entry' and 'exit' node where appropriate.
+  - Edges must only reference NodeIRs within the same CFG.
+
+entity:
+  name: ControlFlowGraphIR
+  description: >
+    ControlFlowGraphIR represents the control flow for a single scope (typically
+    a module body, function body, or similar). It contains nodes and edges that
+    describe possible execution paths.
+
+  fields:
+    - name: id
+      type: string
+      required: true
+      description: >
+        Unique identifier for this CFG within the project. Recommended format:
+        "cfg:<scope_id>" or "cfg:<scope_id>:<index>" if multiple CFGs per scope.
+      constraints:
+        - non_empty: true
+
+    - name: scope
+      type: string
+      required: true
+      description: >
+        ID of the ScopeIR this CFG belongs to.
+      relations:
+        - refers_to: ScopeIR.id
+
+    - name: nodes
+      type: list
+      required: true
+      item_type: NodeIR
+      description: >
+        All nodes in this control-flow graph. Includes at least entry and exit
+        nodes where applicable, plus per-statement and control-structure nodes.
+
+    - name: edges
+      type: list
+      required: true
+      item_type: EdgeIR
+      description: >
+        Directed edges representing control-flow transitions between nodes.
+
+  invariants:
+    - name: node_ids_unique_within_cfg
+      description: >
+        NodeIR.id values must be unique within a single CFG.
+    - name: edge_ids_unique_within_cfg
+      description: >
+        EdgeIR.id values must be unique within a single CFG.
+    - name: edges_reference_nodes_in_same_cfg
+      description: >
+        Every EdgeIR.from_node and EdgeIR.to_node must refer to a NodeIR.id
+        within the same ControlFlowGraphIR.nodes list.
+    - name: recommended_entry_exit_nodes
+      description: >
+        It is recommended (but not strictly required) that each CFG include
+        one node of kind="entry" and one node of kind="exit" to anchor analysis.
+        Tools may warn if these are missing.
+
+  examples:
+    - description: "Empty CFG for a stub function"
+      json:
+        id: "cfg:scope:example:foo"
+        scope: "scope:example:foo"
+        nodes: []
+        edges: []

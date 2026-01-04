@@ -1,0 +1,71 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  Definition of VarRefIR, representing a reference to a symbol at a particular
+  node and scope.
+references:
+  - spec/master_toc.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "3.6 NodeIR"
+    anchor: "#36-nodeir"
+    lines: [320, 340]   # adjust after finalizing spec.md
+tags:
+  - ir
+  - variable
+  - dataflow
+
+requirements:
+  - VarRefIR must be able to point back to the declaring ScopeIR/SymbolIR.
+  - VarRefIR must indicate whether the referenced symbol is global or nonlocal in context.
+
+entity:
+  name: VarRefIR
+  description: >
+    VarRefIR represents a reference to a declared symbol (variable, parameter,
+    etc.) at a particular usage site. It is used in NodeIR.reads/writes and in
+    call bindings to track dataflow.
+
+  fields:
+    - name: name
+      type: string
+      required: true
+      description: >
+        The symbol's simple name as used at this reference site.
+
+    - name: scope
+      type: string
+      required: true
+      description: >
+        ScopeID of the scope where this symbol was declared (matches SymbolIR.declared_in).
+      relations:
+        - refers_to: ScopeIR.id
+
+    - name: is_global
+      type: boolean
+      required: true
+      description: >
+        True if this reference is to a symbol resolved as global (module-level),
+        as opposed to a local symbol in the current function/method scope.
+
+    - name: is_nonlocal
+      type: boolean
+      required: true
+      description: >
+        True if this reference is to a nonlocal symbol in Python terms (i.e.,
+        declared in an enclosing but not global scope), or the language equivalent.
+
+  invariants:
+    - name: mutually_exclusive_flags
+      description: >
+        A symbol reference cannot be both global and nonlocal at the same time.
+        Both flags may be false for purely local variables.
+
+  examples:
+    - description: "Reference to local variable 'x' in function scope"
+      json:
+        name: "x"
+        scope: "scope:example:foo"
+        is_global: false
+        is_nonlocal: false

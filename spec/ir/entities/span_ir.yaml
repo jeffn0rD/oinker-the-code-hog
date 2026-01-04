@@ -1,0 +1,77 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  Definition of SpanIR, representing a source code span (file, line, column range).
+references:
+  - spec/master_toc.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "3.6 NodeIR"
+    anchor: "#36-nodeir"
+    lines: [281, 320]   # adjust after finalizing spec.md
+tags:
+  - ir
+  - span
+  - source_location
+
+requirements:
+  - SpanIR must be able to locate a node in the original source file.
+  - SpanIR should be optional for synthetic nodes or IR generated without direct source.
+
+entity:
+  name: SpanIR
+  description: >
+    SpanIR describes the location of a syntactic element in the source code
+    by file path and start/end positions in terms of lines and columns.
+
+  fields:
+    - name: file
+      type: string
+      required: true
+      description: >
+        Path or URI of the source file where this span is located.
+
+    - name: start_line
+      type: integer
+      required: true
+      description: >
+        1-based line number where the span starts.
+
+    - name: start_col
+      type: integer
+      required: true
+      description: >
+        0-based column offset (or 1-based, depending on convention) where the
+        span starts. Tools should document their convention.
+
+    - name: end_line
+      type: integer
+      required: true
+      description: >
+        1-based line number where the span ends (inclusive or exclusive, as
+        defined by tools; typically exclusive end positions are used).
+
+    - name: end_col
+      type: integer
+      required: true
+      description: >
+        Column offset where the span ends. Same convention as start_col.
+
+  invariants:
+    - name: non_negative_columns
+      description: >
+        start_col and end_col must be >= 0 (or >= 1 if you adopt 1-based columns).
+    - name: forward_progress
+      description: >
+        The (end_line, end_col) position must not precede the (start_line, start_col)
+        position. Tools may warn if end precedes start.
+
+  examples:
+    - description: "Span for a simple statement"
+      json:
+        file: "example.py"
+        start_line: 10
+        start_col: 0
+        end_line: 10
+        end_col: 12

@@ -1,0 +1,138 @@
+kind: toc
+version: "0.1.0"
+status: draft
+summary: >
+  Master table of contents for the analysis/generation IR and tooling specification.
+references: []
+tags:
+  - master
+  - toc
+
+sections:
+  - id: ir_overview
+    title: "IR Overview"
+    file: spec/ir/ir_overview.yaml
+    description: >
+      High-level conceptual overview of the intermediate representation and its role.
+    phase: 1
+    status: draft complete
+
+  - id: project_ir
+    title: "ProjectIR"
+    file: spec/ir/entities/project_ir.yaml
+    description: >
+      Specification of the ProjectIR entity that aggregates modules.
+    phase: 1
+    status: draft complete
+
+  - id: module_ir
+    title: "ModuleIR"
+    file: spec/ir/entities/module_ir.yaml
+    description: >
+      Specification of the ModuleIR entity representing a single module/file.
+    phase: 1
+    status: draft complete
+
+  - id: scope_ir
+    title: "ScopeIR"
+    file: spec/ir/entities/scope_ir.yaml
+    description: >
+      Specification of lexical scopes, completion states, and signatures.
+    phase: 1
+    status: draft complete
+
+  - id: cfg_ir
+    title: "ControlFlowGraphIR"
+    file: spec/ir/entities/cfg_ir.yaml
+    description: >
+      Structure of control-flow graphs, nodes and edges.
+    phase: 1
+    status: draft complete
+
+  - id: node_ir
+    title: "NodeIR"
+    file: spec/ir/entities/node_ir.yaml
+    description: >
+      Node-level representation of statements, calls, branches, and side-effects.
+    phase: 1
+    status: draft complete
+
+  - id: expression_ir
+    title: "ExpressionIR"
+    file: spec/ir/entities/expression_ir.yaml
+    description: >
+      Language-agnostic expression tree representation.
+    phase: 2
+    status: draft complete
+
+  - id: side_effect_ir
+    title: "SideEffectIR"
+    file: spec/ir/entities/side_effect_ir.yaml
+    description: >
+      Categories of side effects and their representation.
+    phase: 1
+    status: draft complete
+
+  - id: context_ir
+    title: "ContextSummaryIR and related types"
+    file: spec/ir/entities/context_ir.yaml
+    description: >
+      Representation of inputs, outputs, and side-effects at scope level.
+    phase: 1
+    status: draft complete
+
+  - id: call_binding_ir
+    title: "CallBindingIR"
+    file: spec/ir/entities/call_binding_ir.yaml
+    description: >
+      Representation of cross-scope data binding for function/method calls.
+    phase: 1
+    status: draft complete
+
+  - id: equivalence_semantics
+    title: "Equivalence Semantics"
+    file: spec/ir/semantics/equivalence.yaml
+    description: >
+      Definition of code<->graph<->code equivalence and acceptable variations.
+    phase: 2
+    status: draft complete
+
+  - id: dataflow_semantics
+    title: "Dataflow Semantics"
+    file: spec/ir/semantics/dataflow.yaml
+    description: >
+      Rules for tracking variable/value flow within and across scopes.
+    phase: 2
+    status: draft complete
+
+  - id: side_effect_semantics
+    title: "Side-effect Semantics"
+    file: spec/ir/semantics/side_effects.yaml
+    description: >
+      Definitions and classification rules for side-effect categories.
+    phase: 2
+    status: draft complete
+
+  - id: todo_phases
+    title: "Phased TODO"
+    file: spec/todo_phases.yaml
+    description: >
+      Master phased task list for implementing the analyzer, schema, and tools.
+    phase: 0
+    status: draft complete
+
+  - id: llm_prompts
+    title: "LLM Prompt Library"
+    file: spec/prompts/llm_prompts.yaml
+    description: >
+      Library of standardized prompts for LLM-based code generation and modification.
+    phase: 0
+    status: draft complete
+
+  - id: example_code_to_ir
+    title: "Concrete Example"
+    file: spec/python_to_IR_example.md
+    description: >
+      An example with python code and a proposed IR json structure output
+    phase: 0
+    status: draft complete

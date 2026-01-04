@@ -1,0 +1,165 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  Definition of NodeIR, representing a control-flow node (per-statement or
+  structural element) within a CFG.
+references:
+  - spec/master_toc.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "3.6 NodeIR"
+    anchor: "#36-nodeir"
+    lines: [281, 340]
+tags:
+  - ir
+  - node
+
+requirements:
+  - NodeIR must represent a single control-flow step or structural point.
+  - NodeIR must capture variable reads and writes for dataflow.
+  - Call nodes must include CallBindingIR.
+  - Nodes must be able to carry side-effect annotations and expressions.
+
+entity:
+  name: NodeIR
+  description: >
+    NodeIR represents a single node in a control-flow graph. It typically
+    corresponds to a statement or control structure element in the source code
+    and carries information about variable access, side effects, and calls.
+
+  fields:
+    - name: id
+      type: string
+      required: true
+      description: >
+        Unique identifier for this node within its CFG.
+      constraints:
+        - non_empty: true
+
+    - name: kind
+      type: enum
+      required: true
+      description: >
+        The kind of node, indicating its role in control flow.
+      allowed_values:
+        - entry
+        - exit
+        - statement
+        - call
+        - branch
+        - loop_header
+        - exception_handler
+
+    - name: ast_span
+      type: SpanIR
+      required: false
+      description: >
+        Source location for this node: file, start/end line and column. Optional
+        for generated or abstract nodes; required for nodes derived from actual code.
+
+    - name: code
+      type: string
+      required: false
+      description: >
+        Original code snippet corresponding to this node, when available. Useful
+        for debugging, visualization, and some analyses.
+
+    - name: expr
+      type: ExpressionIR
+      required: false
+      description: >
+        Structured expression IR representing the node's primary expression content
+        (e.g., right-hand side of an assignment, condition in an if-statement,
+        call expression). May be omitted in early phases or for non-expression nodes.
+
+    - name: reads
+      type: list
+      required: true
+      item_type: VarRefIR
+      description: >
+        References to symbols read at this node. Each VarRefIR points to a SymbolIR
+        declared in some scope, plus context flags (global/nonlocal).
+
+    - name: writes
+      type: list
+      required: true
+      item_type: VarRefIR
+      description: >
+        References to symbols written at this node. Includes assignments and mutations
+        that are modeled as writes.
+
+    - name: side_effects
+      type: list
+      required: true
+      item_type: SideEffectIR
+      description: >
+        Side effects that occur at this node, such as IO operations, global mutations,
+        environment access, network/DB operations, etc.
+
+    - name: call
+      type: CallBindingIR
+      required: false
+      description: >
+        Call-binding information if this node represents a function/method call.
+        Present primarily for nodes with kind="call", but may also be used for
+        certain expression statements.
+
+    - name: tags
+      type: list
+      required: true
+      item_type: string
+      description: >
+        Free-form tags attached to this node to aid in constructing derived views
+        (e.g., "io", "loop_body", "db_query", "branch_condition").
+      default: []
+
+  related_entities:
+    - SpanIR: defined in spec/ir/entities/span_ir.yaml (or inline).
+    - VarRefIR: defined in spec/ir/entities/var_ref_ir.yaml (or inline).
+    - SideEffectIR: spec/ir/entities/side_effect_ir.yaml.
+    - CallBindingIR: spec/ir/entities/call_binding_ir.yaml.
+    - ExpressionIR: spec/ir/entities/expression_ir.yaml.
+
+  examples:
+    - description: "A call node for x = foo(y)"
+      json:
+        id: "node:cfg:scope:example:foo:1"
+        kind: "call"
+        ast_span:
+          file: "example.py"
+          start_line: 10
+          start_col: 4
+          end_line: 10
+          end_col: 18
+        code: "x = foo(y)"
+        expr: null
+        reads:
+          - name: "y"
+            scope: "scope:example:foo"
+            is_global: false
+            is_nonlocal: false
+        writes:
+          - name: "x"
+            scope: "scope:example:foo"
+            is_global: false
+            is_nonlocal: false
+        side_effects: []
+        call:
+          callee_scope: "scope:example:foo_impl"
+          callee_symbol: "example.foo_impl"
+          is_external: false
+          arguments:
+            - param_name: "arg"
+              argument_expr: null
+              source_vars:
+                - name: "y"
+                  scope: "scope:example:foo"
+                  is_global: false
+                  is_nonlocal: false
+          result_target:
+            name: "x"
+            scope: "scope:example:foo"
+            is_global: false
+            is_nonlocal: false
+        tags: ["call"]

@@ -1,0 +1,95 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  Definition of ProjectIR, the top-level container for modules and global IR metadata.
+references:
+  - spec/master_toc.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "3.1 ProjectIR"
+    anchor: "#31-projectir"
+    lines: [80, 115]
+tags:
+  - ir
+  - project
+
+requirements:
+  - ProjectIR must represent the root of an analysis/generation unit.
+  - ProjectIR must group one or more ModuleIR instances.
+  - ProjectIR must carry the IR schema version for validation.
+  - All ModuleIR.id values within a ProjectIR must be unique.
+  - All ScopeIR.id and SymbolIR identifiers must be unique within a ProjectIR.
+
+entity:
+  name: ProjectIR
+  description: >
+    ProjectIR is the root entity describing a complete analyzed or generated project
+    (or sub-project). It aggregates modules, holds global metadata, and anchors
+    the IR schema version.
+
+  fields:
+    - name: schema_version
+      type: string
+      required: true
+      description: >
+        Version of the IR schema this project conforms to (e.g., "0.1.0").
+        This should match the JSON Schema version used to validate the IR.
+      constraints:
+        - non_empty: true
+
+    - name: id
+      type: string
+      required: false
+      description: >
+        Optional identifier for the project. Could be a project name, path, or
+        generated ID. Not strictly required for single-file analyses but useful
+        when multiple ProjectIR instances are stored in a database.
+
+    - name: modules
+      type: list
+      required: true
+      item_type: ModuleIR
+      description: >
+        List of modules belonging to this project. Each module represents one
+        logical source module/file.
+
+    - name: meta
+      type: object
+      required: false
+      description: >
+        Arbitrary metadata about the project (e.g., creation timestamp, tool versions,
+        configuration options). Tools are free to add fields here as needed.
+      additional_properties: true
+
+  invariants:
+    - name: non_empty_modules
+      description: >
+        A ProjectIR must contain at least one ModuleIR.
+    - name: unique_module_ids
+      description: >
+        All ModuleIR.id values within a single ProjectIR must be unique.
+    - name: consistent_schema_version
+      description: >
+        All nested entities (modules, scopes, etc.) are expected to conform to
+        the same schema_version as declared at the ProjectIR level.
+
+  examples:
+    - description: "Minimal project with a single module"
+      json:
+        schema_version: "0.1.0"
+        id: "project:example"
+        modules:
+          - id: "mod:example"
+            name: "example"
+            file: "example.py"
+            scopes: []
+        meta:
+          created_by: "example_tool"
+          created_at: "2026-01-01T12:00:00Z"
+
+notes:
+  - >
+    ProjectIR is typically the root of the JSON document to be validated against
+    the IR JSON Schema. It may encompass a whole repository, a package, or a
+    smaller logical unit, depending on configuration.

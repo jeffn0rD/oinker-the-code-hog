@@ -1,0 +1,82 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  Definition of EdgeIR, representing directed control-flow transitions between nodes.
+references:
+  - spec/master_toc.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "3.7 EdgeIR"
+    anchor: "#37-edgeir"
+    lines: [341, 370]
+tags:
+  - ir
+  - edge
+
+requirements:
+  - Edges must connect nodes within a single CFG.
+  - Edges must distinguish normal, branch, exception, loop-control, and return flows.
+
+entity:
+  name: EdgeIR
+  description: >
+    EdgeIR represents a directed edge in a control-flow graph, connecting two nodes
+    and classifying the kind of control flow (normal, conditional branch, exception, etc.).
+
+  fields:
+    - name: id
+      type: string
+      required: true
+      description: >
+        Unique identifier for this edge within the containing CFG.
+      constraints:
+        - non_empty: true
+
+    - name: from_node
+      type: string
+      required: true
+      description: >
+        NodeID of the source node in this edge.
+      relations:
+        - refers_to: NodeIR.id
+
+    - name: to_node
+      type: string
+      required: true
+      description: >
+        NodeID of the target node in this edge.
+      relations:
+        - refers_to: NodeIR.id
+
+    - name: kind
+      type: enum
+      required: true
+      description: >
+        The classification of control flow this edge represents.
+      allowed_values:
+        - normal
+        - true
+        - false
+        - exception
+        - break
+        - continue
+        - return
+
+  invariants:
+    - name: from_to_must_differ
+      description: >
+        from_node and to_node should not be the same, except in degenerate or
+        synthetic cases. Tools may warn on self-edges unless explicitly intended.
+    - name: both_nodes_in_same_cfg
+      description: >
+        Both from_node and to_node must refer to NodeIR objects contained in the
+        same ControlFlowGraphIR.nodes list.
+
+  examples:
+    - description: "True branch edge from a branch node"
+      json:
+        id: "edge:cfg:scope:example:foo:1"
+        from_node: "node:cfg:scope:example:foo:branch1"
+        to_node: "node:cfg:scope:example:foo:then1"
+        kind: "true"

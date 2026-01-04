@@ -1,0 +1,102 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  Definition of ExpressionIR, a language-agnostic representation of expressions.
+references:
+  - spec/master_toc.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "3.8 ExpressionIR"
+    anchor: "#38-expressionir"
+    lines: [371, 425]
+tags:
+  - ir
+  - expression
+
+requirements:
+  - Expressions must be representable as trees of ExpressionIR nodes.
+  - ExpressionIR must support at least names, literals, calls, operators, attributes, and subscripts.
+  - ExpressionIR must be flexible enough to support multiple languages.
+
+entity:
+  name: ExpressionIR
+  description: >
+    ExpressionIR represents expressions in a structured, language-agnostic way.
+    It is used inside NodeIR to describe the main expression content (conditions,
+    right-hand sides, call expressions, etc.) and may also be used independently
+    in other contexts.
+
+  fields:
+    - name: kind
+      type: string
+      required: true
+      description: >
+        The expression kind. Common values include: "name", "literal", "binop",
+        "unop", "call", "attribute", "subscript", "compare", "boolop", "lambda".
+        Additional kinds can be added as needed.
+      constraints:
+        - non_empty: true
+
+    - name: op
+      type: string
+      required: false
+      description: >
+        Operator name or symbol for operator-like expressions (e.g., "+", "and",
+        "not", "=="). Only meaningful for operator-related kinds (binop, unop,
+        compare, boolop).
+
+    - name: value
+      type: any
+      required: false
+      description: >
+        Literal value for literal expressions (numbers, strings, booleans, etc.).
+        For non-literals, this field is typically null.
+
+    - name: children
+      type: list
+      required: true
+      item_type: ExpressionIR
+      description: >
+        Sub-expressions (operands, arguments, etc.) in a tree structure. For many
+        expression kinds, children will be ordered and have implicit roles depending
+        on the kind and op.
+
+    - name: meta
+      type: object
+      required: false
+      description: >
+        Optional metadata for type hints, source span, or language-specific
+        information. Tools should treat this as opaque and optional.
+      additional_properties: true
+
+  invariants:
+    - name: non_cyclic_tree
+      description: >
+        ExpressionIR instances should form trees without cycles. Shared sub-trees
+        should be represented by duplication rather than graph references, unless
+        explicitly modeled otherwise in future versions.
+    - name: kind_specific_interpretation
+      description: >
+        For each 'kind', tools may define a specific interpretation of 'op',
+        'value', and 'children'. This interpretation should be documented in
+        language frontend docs, but the IR remains language-agnostic.
+
+  examples:
+    - description: "A binary addition expression x + 1"
+      json:
+        kind: "binop"
+        op: "+"
+        value: null
+        children:
+          - kind: "name"
+            op: null
+            value: "x"
+            children: []
+            meta: {}
+          - kind: "literal"
+            op: null
+            value: 1
+            children: []
+            meta: {}
+        meta: {}

@@ -1,0 +1,89 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  Definition of FunctionSignatureIR and ParameterIR, representing callable interfaces.
+references:
+  - spec/master_toc.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "3.11 FunctionSignatureIR and ParameterIR"
+    anchor: "#311-functionsignatureir-and-parameterir"
+    lines: [521, 565]
+tags:
+  - ir
+  - function
+  - signature
+
+requirements:
+  - Callable scopes must have a FunctionSignatureIR.
+  - Parameters must represent positional, var-positional, keyword-only, and var-keyword kinds.
+  - Return type is optional and drawn from annotations or inference where available.
+
+entity:
+  name: FunctionSignatureIR
+  description: >
+    FunctionSignatureIR captures the interface of a callable scope (function,
+    method, lambda), including its parameters and optional return type.
+
+  fields:
+    - name: parameters
+      type: list
+      required: true
+      item_type: ParameterIR
+      description: >
+        Ordered list of parameters in the function or method signature.
+
+    - name: return_type
+      type: string
+      required: false
+      description: >
+        Optional textual representation of the return type, derived from type
+        annotations, stubs, or inferred types.
+
+subentity:
+  name: ParameterIR
+  description: >
+    ParameterIR describes an individual parameter in a function or method
+    signature.
+
+  fields:
+    - name: name
+      type: string
+      required: true
+      description: >
+        Name of the parameter as seen in source code.
+
+    - name: type_hint
+      type: string
+      required: false
+      description: >
+        Optional textual type hint from annotations or stubs.
+
+    - name: default
+      type: string
+      required: false
+      description: >
+        Optional textual representation of the default value, if any.
+        For complex values, a simplified or canonical representation may be used.
+
+    - name: kind
+      type: enum
+      required: true
+      description: >
+        Parameter kind, expressing calling conventions:
+      allowed_values:
+        - positional
+        - var_positional
+        - keyword_only
+        - var_keyword
+
+  examples:
+    - description: "Function with one positional parameter and int return type"
+      json:
+        parameters:
+          - name: "x"
+            type_hint: "int"
+            default: null
+            kind: "positional"
+        return_type: "int"

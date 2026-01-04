@@ -1,0 +1,110 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  Definition of ContextSummaryIR and ContextEndpointIR, summarizing scope-level
+  inputs, outputs, and side effects.
+references:
+  - spec/master_toc.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "3.10 ContextSummaryIR and ContextEndpointIR"
+    anchor: "#310-contextsummaryir-and-contextendpointir"
+    lines: [471, 520]
+tags:
+  - ir
+  - context
+
+requirements:
+  - Every ScopeIR must have a ContextSummaryIR.
+  - ContextSummaryIR must summarize parameters, returns, yields, globals, and external resources.
+  - Side effects must be aggregated from NodeIR to ScopeIR.
+
+entity:
+  name: ContextSummaryIR
+  description: >
+    ContextSummaryIR provides a high-level view of a scope's external interface
+    and behavior: parameters and other inputs, returns and other outputs, and
+    side effects on external or global state.
+
+  fields:
+    - name: inputs
+      type: list
+      required: true
+      item_type: ContextEndpointIR
+      description: >
+        Inputs consumed by this scope: parameters, global reads, external resources
+        read, etc.
+
+    - name: outputs
+      type: list
+      required: true
+      item_type: ContextEndpointIR
+      description: >
+        Outputs produced by this scope: returns, yields, global writes, external
+        resources written, etc.
+
+    - name: side_effects
+      type: list
+      required: true
+      item_type: SideEffectIR
+      description: >
+        Aggregated side-effect information originating in this scope and all
+        nested scopes that materially affect external state or parent scopes.
+
+subentity:
+  name: ContextEndpointIR
+  description: >
+    ContextEndpointIR describes an input or output endpoint of a scope in a
+    language-agnostic way.
+
+  fields:
+    - name: kind
+      type: enum
+      required: true
+      description: >
+        The category of endpoint.
+      allowed_values:
+        - parameter
+        - return
+        - yield
+        - global_read
+        - global_write
+        - external_resource
+
+    - name: name
+      type: string
+      required: false
+      description: >
+        Identifier for this endpoint when applicable (e.g., parameter name,
+        global variable name, resource label).
+
+    - name: type
+      type: string
+      required: false
+      description: >
+        Optional type hint or classification for this endpoint, derived from
+        annotations, TypeInfoIR, or heuristics.
+
+    - name: details
+      type: object
+      required: false
+      description: >
+        Free-form details about the endpoint: for example, a "via" field stating
+        the function through which an external resource is accessed.
+      additional_properties: true
+
+  examples:
+    - description: "Function with a single parameter and return value"
+      json:
+        inputs:
+          - kind: "parameter"
+            name: "x"
+            type: "int"
+            details: {}
+        outputs:
+          - kind: "return"
+            name: null
+            type: "int"
+            details: {}
+        side_effects: []

@@ -1,0 +1,159 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  Semantics for intra-scope and inter-scope dataflow based on NodeIR reads/writes
+  and CallBindingIR.
+references:
+  - spec/master_toc.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "4.1 Dataflow Semantics"
+    anchor: "#41-dataflow-semantics"
+    lines: [430, 485]      # adjust after finalizing spec.md
+tags:
+  - semantics
+  - dataflow
+  - ir
+
+requirements:
+  - Define how to derive intra-scope dataflow graphs from CFG + NodeIR reads/writes.
+  - Define how to derive inter-scope dataflow via CallBindingIR and ContextSummaryIR.
+  - Support conservative approximation of dataflow without full alias analysis.
+  - Enable tools to trace values from inputs to outputs across scopes and modules.
+
+questions:
+  - To what extent should aliasing and mutable container semantics be modeled in v0.1.0?
+  - Should we include an explicit representation of "value identities" beyond VarRefIR?
+
+semantics:
+  overview: >
+    Dataflow semantics define how values move through a program's IR:
+      - Within a scope, via variable reads and writes across NodeIRs.
+      - Across scopes, via CallBindingIR (parameters and return values).
+      - Between program and environment, via ContextSummaryIR endpoints and side effects.
+
+  intra_scope_dataflow:
+    description: >
+      Within a given ScopeIR and its associated ControlFlowGraphIR, dataflow
+      is derived from NodeIR.reads and NodeIR.writes along CFG edges.
+
+    rules:
+      - id: definition_sites
+        description: >
+          A write to a VarRefIR at a given NodeIR is considered a definition
+          site for that symbol at that point in the CFG. Multiple writes to
+          the same symbol create multiple definitions.
+
+      - id: use_sites
+        description: >
+          A read of a VarRefIR at a given NodeIR is considered a use site for
+          that symbol at that point in the CFG.
+
+      - id: def_use_chains
+        description: >
+          Definition-use (def-use) chains link each definition site of a symbol
+          to all reachable use sites that may read the value defined there,
+          respecting control flow. A path-sensitive def-use analysis may be
+          implemented by tools on top of the IR.
+
+      - id: use_def_chains
+        description: >
+          Use-definition (use-def) chains link each use site back to its
+          possible definition sites, again respecting control flow. When control
+          flow or redefinitions are ambiguous, the analysis must be conservative
+          and include all plausible definitions.
+
+      - id: phi_and_merges
+        description: >
+          Phi-like behavior (merging values from different branches) is not
+          represented explicitly in v0.1.0; instead, tools infer merged dataflow
+          at join points using def-use/use-def logic and CFG structure.
+
+  inter_scope_dataflow:
+    description: >
+      Cross-scope dataflow is derived from calls and returns. CallBindingIR
+      provides a mapping from caller-side variables to callee parameters and
+      from callee returns to caller variables.
+
+    rules:
+      - id: parameter_flow
+        description: >
+          For each CallBindingIR at a NodeIR:
+            - For each ArgumentBindingIR:
+                - The set of source_vars indicates which caller-side symbols
+                  contribute to that argument.
+                - If param_name is known and callee_scope is known:
+                    - That argument flows into the callee's SymbolIR with
+                      name=param_name and declared_in=callee_scope.
+          This establishes edges in a higher-level dataflow graph from
+          caller VarRefIRs to callee parameter symbols.
+
+      - id: return_flow
+        description: >
+          For each callable ScopeIR (callee):
+            - The callee's returns are represented at two levels:
+                - NodeIRs with return statements updating a synthetic return
+                  symbol or marking a ContextEndpointIR of kind="return".
+                - The callee's ContextSummaryIR.outputs includes return endpoints.
+          At each CallBindingIR where callee_scope is known and result_target is
+          not null:
+            - Dataflow edges are established from the callee's return endpoints
+              to the caller's result_target VarRefIR.
+
+      - id: global_and_external_flow
+        description: >
+          ContextSummaryIR for each scope includes endpoints of kind
+          "global_read", "global_write", and "external_resource". These serve as
+          connection points between scopes and:
+            - Shared global/module-level variables.
+            - External resources (files, network, environment, etc.).
+          Tools can thus construct dataflow chains that cross module boundaries
+          and reach into the environment.
+
+      - id: unknown_callees
+        description: >
+          For calls where callee_scope is null or is_external = true:
+            - Only partial cross-scope dataflow is known:
+                - ArgumentBindingIR.source_vars show which values are passed out.
+                - SideEffectIR may indicate external resource interactions.
+            - Tools should treat such calls as "black boxes" unless external
+              IR or summaries for those callees are available.
+
+  dataflow_graph_construction:
+    description: >
+      Tools can construct explicit dataflow graphs on top of the IR by treating
+      symbols and VarRefIRs as nodes, with edges representing flows:
+
+    layers:
+      - name: intra_scope_layer
+        description: >
+          Nodes: (scope, symbol) pairs and VarRefIR usage sites.
+          Edges:
+            - From symbol definition nodes to VarRefIR read nodes (def-use).
+            - From VarRefIR write nodes back to symbol (use-def).
+
+      - name: inter_scope_layer
+        description: >
+          Nodes: ScopeIRs and their ContextEndpoints, plus CallBinding sites.
+          Edges:
+            - From caller symbols to callee parameters.
+            - From callee returns to caller symbols.
+            - From scopes to global/external resources (via ContextEndpointIR).
+
+  conservatism_and_aliasing:
+    description: >
+      v0.1.0 does not require full alias analysis. Implementations may:
+        - Treat mutable container fields updated through different references
+          as potential aliases (over-approximation).
+        - Conservatively mark ambiguous writes as affecting multiple symbols.
+      The IR itself is neutral; aliasing is a separate analysis layer.
+
+notes:
+  - >
+    Dataflow semantics here are conceptual. Concrete dataflow graphs, slices,
+    and summaries are analysis products built on top of the core IR.
+  - >
+    Later versions may introduce explicit ID-based "value nodes" to track
+    value identity across assignments and calls, but v0.1.0 remains variable-
+    centric via VarRefIR and symbols.

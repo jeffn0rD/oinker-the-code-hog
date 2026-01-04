@@ -1,0 +1,176 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  Semantics of IR-level equivalence for code -> IR -> code round-trips and
+  cross-language transformations.
+references:
+  - spec/master_toc.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "4.3 Equivalence Semantics"
+    anchor: "#43-equivalence-semantics"
+    lines: [520, 590]      # adjust after finalizing spec.md
+tags:
+  - semantics
+  - equivalence
+  - ir
+
+requirements:
+  - Define what it means for two IR instances to be considered equivalent.
+  - Provide a basis for checking code -> IR -> code round-trip correctness.
+  - Allow for benign differences: variable renaming, syntactic sugar, formatting.
+  - Support cross-language equivalence (same behavior, different syntax/runtime).
+
+questions:
+  - How strict should ordering of independent side effects be for equivalence?
+  - Should equivalence checking be exact (graph isomorphism) or heuristic in v0.1.0?
+
+semantics:
+  overview: >
+    Two IR instances IR_A and IR_B are considered equivalent if they represent
+    the same externally observable behavior, up to normalization of names and
+    syntactic/structural variants allowed by this spec. This notion underpins
+    round-trip code -> IR -> code workflows, as well as cross-language
+    transformations.
+
+  scope_of_equivalence:
+    - ProjectIR-level: same set of public modules and exposed scopes.
+    - ScopeIR-level: same interfaces (signatures, context inputs/outputs).
+    - CFG-level: similar control-flow structure modulo allowed rewrites.
+    - Dataflow & side effects: same effects on inputs/outputs and external state.
+
+  normalization_steps:
+    description: >
+      Before comparing IR_A and IR_B, a normalization can be applied to both to
+      reduce spurious differences. Tools may implement a normalization pipeline
+      with the following steps:
+
+    steps:
+      - id: normalize_ids
+        description: >
+          Normalize or ignore concrete ID values (ScopeIR.id, NodeIR.id,
+          EdgeIR.id, CFG.id) as long as referential integrity is maintained.
+          IDs are treated as opaque labels; only the structure of relationships
+          matters.
+
+      - id: normalize_names
+        description: >
+          Allow renaming of local variables and internal symbols as long as:
+            - The renaming is consistent within each scope.
+            - No public/exported API names (e.g., top-level functions/classes)
+              are changed, unless specified as allowed by the transformation.
+
+      - id: normalize_control_structures
+        description: >
+          Allow structurally equivalent transforms such as:
+            - A 'for' loop implemented as a 'while' with equivalent semantics.
+            - Nested 'if' statements expressed as 'elif' chains.
+            - Slightly different block boundaries with same reachable paths.
+          Normalization tools may rewrite CFGs into canonical forms for comparison.
+
+      - id: normalize_expression_syntax
+        description: >
+          Treat equivalent expressions as identical when they differ only by
+          commutative operations or syntactic sugar, as long as evaluation order
+          and side effects are preserved. This may be limited in v0.1.0.
+
+      - id: ignore_nonsemantic_meta
+        description: >
+          Ignore non-semantic metadata such as:
+            - Source locations (SpanIR).
+            - Formatting details.
+            - Informational tags not affecting behavior.
+
+  equivalence_criteria:
+    - id: interface_equivalence
+      description: >
+        The sets of externally exposed scopes (e.g., public functions/classes
+        at module boundaries) must match between IR_A and IR_B, including:
+          - FunctionSignatureIR (parameter structure and return type hints).
+          - ContextSummaryIR inputs/outputs for exposed scopes.
+        Minor differences in naming conventions are allowed only if they do
+        not affect external callers.
+
+    - id: context_equivalence
+      description: >
+        For each corresponding ScopeIR (after normalization), the ContextSummaryIR
+        must be equivalent:
+          - Same parameter endpoints (kinds, names modulo allowed renaming).
+          - Same return and yield endpoints (kinds, types).
+          - Same global_read/global_write endpoints.
+          - Same external_resource endpoints (modulo benign name changes, e.g.,
+            different but equivalent URLs if explicitly allowed).
+
+    - id: control_flow_equivalence
+      description: >
+        For each corresponding executable scope, the ControlFlowGraphIR must
+        be isomorphic or highly similar under normalization:
+          - The same branching structure and loop nesting depth.
+          - The same possible paths from entry to exit, modulo syntactic
+            variations that preserve semantics.
+        Exact graph isomorphism is not required in v0.1.0, but tools may
+        enforce stricter checks as needed.
+
+    - id: dataflow_equivalence
+      description: >
+        For each corresponding scope:
+          - Variable definition-use chains and use-definition chains must be
+            preserved up to renaming.
+          - Inter-scope flows via CallBindingIR must preserve which values
+            (from which origin scopes and variables) feed into which parameters
+            and which scopes receive which return values.
+
+    - id: side_effect_equivalence
+      description: >
+        For each corresponding scope:
+          - The multiset of side effects (SideEffectIR) must match up to
+            benign differences, such as:
+              - Equivalent but differently named loggers or file descriptors
+                referring to the same conceptual resource.
+          - The relative order of side effects that are observable externally
+            must be preserved within each scope, except where concurrency or
+            language runtime semantics allow reordering.
+
+  round_trip_scenario:
+    description: >
+      For a given code -> IR -> code round-trip, equivalence is defined as follows.
+
+    scenario:
+      - step: analyze_original
+        description: >
+          Original code C is analyzed by A to produce IR_0 = A(C).
+
+      - step: generate_new
+        description: >
+          A code generator G consumes IR_0 and produces new code C' = G(IR_0)
+          in the same or a different language.
+
+      - step: analyze_new
+        description: >
+          The new code C' is analyzed by A to produce IR_1 = A(C').
+
+      - step: compare_ir
+        description: >
+          A comparison tool N normalizes IR_0 and IR_1 and checks the
+          equivalence_criteria above. If they hold, the round-trip is
+          considered functionally equivalent.
+
+  allowed_differences:
+    - Local variable renaming and different temporary variable names.
+    - Different but semantically equivalent control structures.
+    - Different formatting and comments.
+    - Different source languages, runtimes, and calling conventions, as long
+      as IR-level behavior (interfaces, dataflow, side effects) is preserved.
+
+  non_goals_v0_1_0:
+    - Proving equivalence in the presence of complex concurrency semantics.
+    - Full automation of graph isomorphism for large projects; heuristics may
+      be used initially.
+
+notes:
+  - >
+    This semantics file guides tooling but does not prescribe a specific
+    implementation of equivalence checking. Different tools may implement
+    approximate or exact algorithms depending on performance and accuracy
+    requirements.

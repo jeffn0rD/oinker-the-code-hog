@@ -1,0 +1,185 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  Semantics and classification rules for side effects (SideEffectIR) in the IR.
+references:
+  - spec/master_toc.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "4.2 Side-Effect Semantics"
+    anchor: "#42-side-effect-semantics"
+    lines: [486, 519]      # adjust after finalizing spec.md
+tags:
+  - semantics
+  - side_effects
+  - ir
+
+requirements:
+  - Define side-effect categories and their meanings.
+  - Specify conservative classification rules for static analysis.
+  - Support language-specific side-effect registries (e.g., Python builtins).
+  - Aggregate side effects from NodeIR to ScopeIR ContextSummaryIR.
+
+questions:
+  - Should we distinguish between deterministic and nondeterministic side effects?
+  - How deeply should we model side effects of third-party libraries in v0.1.0?
+
+semantics:
+  overview: >
+    Side effects are observable interactions between program and external or
+    shared state. In this IR, they are captured at NodeIR level as SideEffectIR
+    instances and summarized at ScopeIR level in ContextSummaryIR.side_effects
+    and ContextSummaryIR.inputs/outputs.
+
+  categories:
+    - kind: io
+      description: >
+        Input/output operations involving:
+          - Console (stdin/stdout/stderr).
+          - Files.
+          - Other streams not otherwise classified.
+      examples:
+        - print(), input(), open(), file.read(), file.write().
+
+    - kind: global_mutation
+      description: >
+        Mutations of global or module-level variables or other shared mutable
+        state that outlives the current scope.
+      examples:
+        - Assignments to module-level variables.
+        - Mutations of global dicts or lists.
+
+    - kind: env_access
+      description: >
+        Reads from or writes to the process environment or similar configuration
+        sources.
+      examples:
+        - os.environ access, configuration systems.
+
+    - kind: network
+      description: >
+        Operations that send or receive data over the network.
+      examples:
+        - HTTP requests (requests.get/post), socket operations.
+
+    - kind: db
+      description: >
+        Interactions with databases or persistent storage systems distinct from
+        raw files.
+      examples:
+        - SQL queries, ORM operations.
+
+    - kind: logging
+      description: >
+        Logging or tracing operations that write to logs, telemetry, or monitoring
+        systems.
+      examples:
+        - logging.info(), logger.error().
+
+    - kind: external_call
+      description: >
+        Calls to unknown or unanalyzed functions/methods that may have side
+        effects. Used as a conservative catch-all when purity is not known.
+      examples:
+        - Third-party library calls with no IR or summary available.
+
+    - kind: time_random
+      description: >
+        Operations that depend on time, randomness, or other ambient state that
+        can introduce nondeterminism.
+      examples:
+        - time.time(), random.random(), uuid.uuid4().
+
+  classification_rules:
+    description: >
+      Static analysis frontends must implement rules for classifying side effects
+      based on language constructs and call targets. These rules can be configured
+      via side-effect registries.
+
+    rules:
+      - id: registry_based_classification
+        description: >
+          Maintain a registry mapping fully-qualified function/method names to
+          known side-effect kinds. For example:
+            - builtins.print -> io
+            - builtins.input -> io
+            - builtins.open -> io
+            - os.environ.__getitem__ / __setitem__ -> env_access
+            - requests.get/post -> network
+            - logging.Logger.info/error/... -> logging
+
+      - id: unknown_call_conservative
+        description: >
+          For calls where the callee is not recognized in the registry and
+          purity cannot be proven:
+            - Emit at least one SideEffectIR with kind="external_call".
+            - Optionally include a second more specific kind if heuristics
+              suggest likely behavior (e.g., network if URL-like argument is
+              present), but this is not required in v0.1.0.
+
+      - id: global_variable_assignments
+        description: >
+          Assignments to symbols that are:
+            - Declared at module scope, or
+            - Explicitly marked as 'global' in a function
+          should produce SideEffectIR of kind="global_mutation".
+
+      - id: env_access_patterns
+        description: >
+          Access patterns such as os.environ[...] read/write should be mapped
+          to env_access side effects, with 'target' set to the environment
+          variable name when statically determinable.
+
+      - id: io_patterns
+        description: >
+          Known IO operations (console/file) should be mapped to io side effects
+          with:
+            - 'target' representing standard streams ("stdin", "stdout") or
+              file paths when available.
+            - 'direction' = "read" or "write" depending on operation.
+
+      - id: aggregation_into_context
+        description: >
+          For each ScopeIR, ContextSummaryIR.side_effects is the union (or
+          aggregated summary) of all SideEffectIR instances originating in:
+            - NodeIRs of CFGs belonging to that scope.
+            - Nested scopes, if their side effects materially affect the outer
+              scope's contract (e.g., global_mutation, external IO).
+
+  environment_and_resources:
+    description: >
+      External resources (files, network endpoints, environment) participate
+      in side-effect semantics via ContextEndpointIR of kind "external_resource"
+      and SideEffectIR.target fields.
+
+    rules:
+      - id: external_resource_endpoints
+        description: >
+          For each scope:
+            - If SideEffectIR.kind in {io, network, db, env_access} refers
+              to an identifiable resource (e.g., filename, URL, env var key),
+              a corresponding ContextEndpointIR of kind "external_resource"
+              should be included in ContextSummaryIR.inputs/outputs as
+              appropriate (read vs write).
+      - id: resource_identity
+        description: >
+          Tools may assign canonical identifiers to resources (e.g., normalized
+          file paths, normalized URLs) to track resource-level effects across
+          scopes and modules.
+
+  nondeterminism:
+    description: >
+      Time- and randomness-related operations are modeled as side effects of
+      kind "time_random". For equivalence purposes, tools may treat these as
+      nondeterministic but structurally comparable across IRs, as long as their
+      presence and approximate usage patterns are preserved.
+
+notes:
+  - >
+    Side-effect semantics are intentionally conservative in v0.1.0. Over-approximation
+    is preferred to under-approximation. Future versions may add more refined
+    purity and effect systems.
+  - >
+    Language-specific frontends may maintain richer registries and heuristics,
+    but the IR categories remain language-agnostic.

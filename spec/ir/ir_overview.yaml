@@ -1,0 +1,63 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  High-level conceptual overview of the intermediate representation (IR) used for
+  code analysis, pattern mining, and code generation.
+references:
+  - spec/master_toc.yaml
+tags:
+  - core
+  - ir
+  - overview
+
+requirements:
+  - The IR must be language-agnostic and extensible to multiple source languages.
+  - The IR must support static analysis first, with room to incorporate dynamic data later.
+  - The IR must allow tracking of dataflow across scopes and modules.
+  - The IR must be rich enough to support code -> IR -> code round-trips with functional equivalence.
+
+questions:
+  - Should class bodies have their own CFGs by default, or only for non-trivial executable code?
+
+overview:
+  purpose: >
+    The IR provides a uniform, language-agnostic representation of program structure,
+    control flow, data flow, side effects, and interfaces. It is used as the central
+    data model for:
+      - Static analysis of existing code.
+      - Detection of algorithmic patterns and complexity.
+      - Driving code generators and refactoring tools.
+      - Constructing iterative optimization loops (analyze -> transform -> generate).
+
+  design_goals:
+    - Separation of concerns between:
+      - IR specification
+      - Language frontends (Python, others)
+      - Analysis passes (dataflow, pattern detection)
+      - Code generators and visualization tools
+    - Schema-driven: all IR data must validate against a versioned JSON Schema.
+    - Hierarchical and modular: IR is decomposed into entities (Project, Module, Scope, CFG, Node, etc.)
+      that can be specified and evolved independently.
+    - Staged expressiveness: MVP IR focuses on static analysis and per-statement CFG; later phases
+      enrich expressions, types, lifetimes, and dynamic traces.
+
+  main_entities:
+    - ProjectIR
+    - ModuleIR
+    - ScopeIR
+    - SymbolIR
+    - ControlFlowGraphIR
+    - NodeIR
+    - EdgeIR
+    - ExpressionIR
+    - SideEffectIR
+    - ContextSummaryIR
+    - FunctionSignatureIR
+    - CallBindingIR
+
+  roadmap_relation:
+    - Phase 0: Define IR entities and JSON Schema (this spec).
+    - Phase 1: Implement Python static analyzer that emits IR JSON.
+    - Later phases: Visualization, expression enrichment, pattern mining, dynamic augmentation,
+      multi-language frontends, and code generators.

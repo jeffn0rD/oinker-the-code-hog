@@ -1,0 +1,90 @@
+kind: spec_fragment
+version: "0.1.0"
+status: draft
+summary: >
+  Definition of SideEffectIR, representing categorized side effects at a node.
+references:
+  - spec/master_toc.yaml
+spec_references:
+  - file: spec/spec.md
+    section: "3.9 SideEffectIR"
+    anchor: "#39-sideeffectir"
+    lines: [426, 470]
+tags:
+  - ir
+  - side_effect
+
+requirements:
+  - SideEffectIR must categorize observable effects on external state or environment.
+  - SideEffectIR must support IO, environment, global mutation, network, DB, logging, etc.
+  - Unknown calls must be conservatively modeled with at least one SideEffectIR of kind "external_call".
+
+entity:
+  name: SideEffectIR
+  description: >
+    SideEffectIR captures a single categorized side effect, with optional target
+    and call details. It is attached to NodeIR instances and summarized at the
+    scope level in ContextSummaryIR.
+
+  fields:
+    - name: kind
+      type: enum
+      required: true
+      description: >
+        Category of side effect.
+      allowed_values:
+        - io
+        - global_mutation
+        - env_access
+        - network
+        - db
+        - logging
+        - external_call
+        - time_random
+
+    - name: description
+      type: string
+      required: true
+      description: >
+        Human-readable description of the side effect.
+
+    - name: target
+      type: string
+      required: false
+      description: >
+        Optional target associated with this effect: filename, environment variable
+        name, URL, global variable name, etc.
+
+    - name: direction
+      type: enum
+      required: false
+      description: >
+        Direction of the effect, e.g., reading from or writing to a resource.
+      allowed_values:
+        - read
+        - write
+        - invoke
+        - both
+
+    - name: callee
+      type: string
+      required: false
+      description: >
+        Fully-qualified name of the function/method responsible for this effect,
+        if applicable (e.g., "builtins.open", "requests.get").
+
+  invariants:
+    - name: external_call_for_unknown_purity
+      description: >
+        Calls to unknown functions/methods which cannot be proven pure should
+        generate at least one SideEffectIR with kind="external_call" unless
+        explicitly known otherwise.
+
+  examples:
+    - description: "Reading from stdin via input()"
+      json:
+        kind: "io"
+        description: "Read from stdin via input()"
+        target: "stdin"
+        direction: "read"
+        callee: "builtins.input"
